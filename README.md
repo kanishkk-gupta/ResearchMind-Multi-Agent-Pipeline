@@ -136,6 +136,8 @@ MISTRAL_API_KEY=your_mistral_api_key
 TAVILY_API_KEY=your_tavily_api_key
 ```
 
+The default model is `mistral-small-latest`. Set `MISTRAL_MODEL` to use a different Mistral model that supports function calling.
+
 ### Run Locally
 
 ```bash
@@ -148,6 +150,8 @@ Then open your browser and navigate to:
 ### Run in Production (Live Demo)
 You can view the fully hosted version of this project at:
 **[https://researchmind-multi-agent-pipeline.onrender.com/ui/](https://researchmind-multi-agent-pipeline.onrender.com/ui/)**
+
+If Mistral returns a Cloudflare HTML 403, open the Render service logs and copy the Cloudflare Ray ID. Send it to [Mistral support](https://mistral.ai/contact/) with the request time and the service’s [outbound IP addresses](https://render.com/docs/outbound-ip-addresses). Mistral can use those details to investigate the block.
 
 ---
 

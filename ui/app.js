@@ -81,6 +81,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 body: JSON.stringify({ topic })
             });
 
+            if (!response.ok) throw new Error(`The research service returned HTTP ${response.status}.`);
             if (!response.body) throw new Error("ReadableStream not supported in this browser.");
             
             const reader = response.body.getReader();
@@ -125,19 +126,18 @@ document.addEventListener('DOMContentLoaded', () => {
                         }
                     } else if (chunk.startsWith('event: error')) {
                         const dataLine = chunk.split('\n').find(l => l.startsWith('data: '));
-                        if (dataLine) {
-                            console.error(JSON.parse(dataLine.substring(6)));
-                            alert("An error occurred during pipeline execution. Check console.");
-                        }
-                        startBtn.disabled = false;
-                        startBtn.textContent = 'Generate Report';
+                        throw new Error(dataLine ? JSON.parse(dataLine.substring(6)) : 'The research pipeline failed.');
                     }
                 }
             }
         } catch (err) {
             console.error("Pipeline error:", err);
+            if (currentAgentIndex >= 0 && currentAgentIndex < agents.length) {
+                agents[currentAgentIndex].classList.remove('active');
+            }
             startBtn.disabled = false;
             startBtn.textContent = 'Generate Report';
+            alert(err.message);
         }
     }
 

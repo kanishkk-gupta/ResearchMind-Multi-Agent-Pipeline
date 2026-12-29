@@ -1,5 +1,7 @@
 # Here we will just define agent not call !! Calling will be done in pipeline
 
+import os
+
 from langchain.agents import create_agent
 from langchain_mistralai import ChatMistralAI
 from langchain_core.prompts import ChatPromptTemplate
@@ -9,7 +11,10 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Model setup
-llm = ChatMistralAI(model="mistral-small-2506", temperature=0)
+llm = ChatMistralAI(
+    model=os.getenv("MISTRAL_MODEL") or "mistral-small-latest",
+    temperature=0,
+)
 
 # CREATING AGENTS : We'll not use prompting here cause we'll let the agent do full research !! we'll send that as a prompt then 
 

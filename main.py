@@ -1,17 +1,22 @@
 import asyncio
+import contextlib
+import json
+import logging
+import queue
 import sys
 import threading
-import contextlib
-import queue
+
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
+from httpx import HTTPStatusError
 from pydantic import BaseModel
-import json
+
 from pipeline import run_research_pipeline
 
 app = FastAPI()
+logger = logging.getLogger(__name__)
 
 app.add_middleware(
     CORSMiddleware,
@@ -56,8 +61,34 @@ async def research_endpoint(req: TopicRequest):
             with contextlib.redirect_stdout(capture):
                 result = run_research_pipeline(req.topic)
                 q.put(("result", result))
-        except Exception as e:
-            q.put(("error", str(e)))
+        except HTTPStatusError as error:
+            response = error.response
+            ray_id = response.headers.get("cf-ray")
+            logger.error(
+                "Research upstream request to %s failed with HTTP %s (Cloudflare Ray ID: %s)",
+                error.request.url.host,
+                response.status_code,
+                ray_id or "unavailable",
+            )
+            if (
+                error.request.url.host == "api.mistral.ai"
+                and response.status_code == 403
+                and "text/html" in response.headers.get("content-type", "").lower()
+                and (ray_id or "cloudflare" in response.text.lower())
+            ):
+                message = (
+                    "Mistral's security service blocked the server's request. "
+                    "Please contact the site operator."
+                )
+            else:
+                message = (
+                    "A research provider returned an error. "
+                    "Please contact the site operator if it persists."
+                )
+            q.put(("error", message))
+        except Exception:
+            logger.exception("Research pipeline failed")
+            q.put(("error", "The research pipeline failed. Please try again."))
         finally:
             q.put(("done", None))
             
