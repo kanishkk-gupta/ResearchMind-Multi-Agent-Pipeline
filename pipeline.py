@@ -1,4 +1,4 @@
-from agents import build_reader_agent, build_search_agent, writer_chain, critic_chain
+from agents import build_critic_chain, build_reader_agent, build_search_agent, build_writer_chain
 from langchain_core.messages import ToolMessage
 
 def run_research_pipeline(topic: str) -> dict:
@@ -67,7 +67,7 @@ def run_research_pipeline(topic: str) -> dict:
         f"DETAILED SCRAPED CONTENT: \n {state['scraped_content']}"
     )
 
-    state["report"]= writer_chain.invoke({
+    state["report"]= build_writer_chain().invoke({
         "topic" : topic,
         "research" : research_combine 
     })
@@ -79,7 +79,7 @@ def run_research_pipeline(topic: str) -> dict:
     print("Step 4: Critic is reviewing the report...")
     print("="*50)
 
-    state["feedback"]=critic_chain.invoke({
+    state["feedback"]=build_critic_chain().invoke({
         "report": state["report"]
     })
 

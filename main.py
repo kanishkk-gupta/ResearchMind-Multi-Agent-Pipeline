@@ -10,9 +10,10 @@ from fastapi import FastAPI
 from fastapi.responses import StreamingResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
-from httpx import HTTPStatusError
+from groq import APIConnectionError, APIStatusError
 from pydantic import BaseModel
 
+from agents import GroqConfigurationError
 from pipeline import run_research_pipeline
 
 app = FastAPI()
@@ -61,31 +62,25 @@ async def research_endpoint(req: TopicRequest):
             with contextlib.redirect_stdout(capture):
                 result = run_research_pipeline(req.topic)
                 q.put(("result", result))
-        except HTTPStatusError as error:
-            response = error.response
-            ray_id = response.headers.get("cf-ray")
+        except GroqConfigurationError as error:
+            logger.error("%s", error)
+            q.put(("error", str(error)))
+        except APIStatusError as error:
             logger.error(
-                "Research upstream request to %s failed with HTTP %s (Cloudflare Ray ID: %s)",
-                error.request.url.host,
-                response.status_code,
-                ray_id or "unavailable",
+                "Groq request failed with HTTP %s (request ID: %s)",
+                error.status_code,
+                error.response.headers.get("x-request-id", "unavailable"),
             )
-            if (
-                error.request.url.host == "api.mistral.ai"
-                and response.status_code == 403
-                and "text/html" in response.headers.get("content-type", "").lower()
-                and (ray_id or "cloudflare" in response.text.lower())
-            ):
-                message = (
-                    "Mistral's security service blocked the server's request. "
-                    "Please contact the site operator."
-                )
+            if error.status_code in (401, 403):
+                message = "Groq denied the request. Check the API key and model access."
+            elif error.status_code == 429:
+                message = "Groq's rate limit was reached. Please try again later."
             else:
-                message = (
-                    "A research provider returned an error. "
-                    "Please contact the site operator if it persists."
-                )
+                message = "Groq returned an error. Please contact the site operator if it persists."
             q.put(("error", message))
+        except APIConnectionError:
+            logger.error("Could not reach the Groq API")
+            q.put(("error", "Could not reach Groq. Please try again."))
         except Exception:
             logger.exception("Research pipeline failed")
             q.put(("error", "The research pipeline failed. Please try again."))

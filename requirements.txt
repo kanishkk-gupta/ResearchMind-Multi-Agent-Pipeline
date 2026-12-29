@@ -1,8 +1,8 @@
 # =========================
 # LLM / AI
 # =========================
-mistralai
-langchain-mistralai
+groq
+langchain-groq
 
 # =========================
 # LangChain / LCEL
